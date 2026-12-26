@@ -812,7 +812,7 @@
           day: 'A',
           note: 'Sample session — new PR on Squat & Bench!',
           entries: [
-            { id: 'squat', weight: 100, variation: 'Standard', sets: ['hit','hit','hit'], allHit: true, isPR: true },
+            { id: 'squat', weight: 135, variation: 'Standard', sets: ['hit','hit','hit'], allHit: true, isPR: true },
             { id: 'bench', weight: 95,  variation: 'Standard', sets: ['hit','hit','hit'], allHit: true, isPR: true },
             { id: 'curls', weight: 14,  variation: 'Standard', sets: ['hit','hit','hit'], allHit: true, isPR: true }
           ]
@@ -821,8 +821,8 @@
 
       return {
         currentDay: 'B', // Auto-suggested after sample Day A
-        targets: { squat: 100, bench: 95, ohp: 50, deadlift: 140, curls: 14 },
-        prs:     { squat: 100, bench: 95, ohp: 50, deadlift: 140, curls: 14 },
+        targets: { squat: 135, bench: 95, ohp: 50, deadlift: 140, curls: 14 },
+        prs:     { squat: 135, bench: 95, ohp: 50, deadlift: 140, curls: 14 },
         history: sampleHistory
       };
     }
@@ -833,8 +833,8 @@
         if (raw) {
           state = JSON.parse(raw);
           // Basic safety merge
-          state.targets = Object.assign({ squat: 100, bench: 95, ohp: 50, deadlift: 140, curls: 14 }, state.targets);
-          state.prs = Object.assign({ squat: 100, bench: 95, ohp: 50, deadlift: 140, curls: 14 }, state.prs);
+          state.targets = Object.assign({ squat: 135, bench: 95, ohp: 50, deadlift: 140, curls: 14 }, state.targets);
+          state.prs = Object.assign({ squat: 135, bench: 95, ohp: 50, deadlift: 140, curls: 14 }, state.prs);
           state.history = Array.isArray(state.history) ? state.history : [];
           state.currentDay = state.currentDay === 'B' ? 'B' : 'A';
         } else {
@@ -1386,7 +1386,6 @@ function handleCSVImport(event) {
       return;
     }
 
-    // Simple CSV line parser respecting quoted commas
     const parseLine = (line) => {
       const result = [];
       let cur = '';
@@ -1406,12 +1405,7 @@ function handleCSVImport(event) {
       return result;
     };
 
-    const headerRow1 = parseLine(lines[0]); // PR row
-    // Map your sheet's column indices:
-    // Bench: PR col 2, Working col 3
-    // Deadlift: PR col 8, Working col 9
-    // Squat: PR col 14, Working col 15
-    // Overhead: PR col 20, Working col 21
+    const headerRow1 = parseLine(lines[0]);
     const colMap = {
       bench:    { prCol: 2,  workCol: 3,  day: 'A' },
       deadlift: { prCol: 8,  workCol: 9,  day: 'B' },
@@ -1419,7 +1413,6 @@ function handleCSVImport(event) {
       ohp:      { prCol: 20, workCol: 21, day: 'B' }
     };
 
-    // Reset PRs from Row 1 header if valid numbers
     const bestPRs = { bench: 0, deadlift: 0, squat: 0, ohp: 0, curls: state.prs?.curls || 0 };
     Object.entries(colMap).forEach(([key, cfg]) => {
       const hVal = parseFloat(headerRow1[cfg.prCol]);
@@ -1428,25 +1421,6 @@ function handleCSVImport(event) {
 
     const importedHistory = [];
 
-    // Start at row index 3 (first training date row)
-    for (let i = 3; i < lines.length; i++) {
-      const cols = parseLine(lines[i]);
-      const dateStr = cols[0];
-      if (!dateStr) continue;
-
-      const note = cols[1] || '';
-      const sessionExercises = {};
-      let hasData = false;
-      let countA = 0;
-      let countB = 0;
-
-      Object.entries(colMap).forEach(([key, cfg]) => {
-        const prCell = parseFloat(cols[cfg.prCol]);
-        const parsed = parseWorkoutCell(cols[cfg.workCol], key);
-
-const importedHistory = [];
-
-    // Start at row index 3 (first training date row)
     for (let i = 3; i < lines.length; i++) {
       const cols = parseLine(lines[i]);
       const dateStr = cols[0];
@@ -1501,7 +1475,6 @@ const importedHistory = [];
       return;
     }
 
-    // Update app state using the exact keys the app renders
     state.history = importedHistory.reverse();
     state.prs = bestPRs;
     state.targets = state.targets || {};
@@ -1512,10 +1485,17 @@ const importedHistory = [];
       }
     });
 
-    if (typeof saveState === 'function') saveState();
-    if (typeof renderAll === 'function') renderAll();
+    saveState();
+    renderWorkout();
+    renderStats();
+    renderHistory();
 
     showToast(`Imported ${importedHistory.length} sessions • Squat PR: ${bestPRs.squat} kg`, true);
+  };
+
+  reader.readAsText(file);
+  event.target.value = '';
+}
 
     function parseFirstNumber(str) {
       if (!str) return null;
