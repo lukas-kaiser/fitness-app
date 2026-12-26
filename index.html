@@ -745,8 +745,8 @@
     const STORAGE_KEY = 'ironlog_lukas_v1';
 
     const EXERCISES = {
-      squat:    { id: 'squat',    name: 'Squat',          sets: 3, reps: 5,  inc: 2.5, defaultWeight: 100, defaultPR: 100, showWarmupsDefault: true },
-      bench:    { id: 'bench',    name: 'Bench Press',    sets: 3, reps: 5,  inc: 2.5, defaultWeight: 95,  defaultPR: 95,  showWarmupsDefault: true },
+      squat:    { id: 'squat',    name: 'Squat',          sets: 3, reps: 5,  inc: 2.5, defaultWeight: 135, defaultPR: 135, showWarmupsDefault: true },
+      bench:    { id: 'bench',    name: 'Bench Press',    sets: 3, reps: 5,  inc: 2.5, defaultWeight: 60,  defaultPR: 60,  showWarmupsDefault: true },
       ohp:      { id: 'ohp',      name: 'Overhead Press', sets: 3, reps: 5,  inc: 2.5, defaultWeight: 50,  defaultPR: 50,  showWarmupsDefault: true },
       deadlift: { id: 'deadlift', name: 'Deadlift',       sets: 1, reps: 5,  inc: 5,   defaultWeight: 140, defaultPR: 140, showWarmupsDefault: true },
       curls:    { id: 'curls',    name: 'Biceps Curls',   sets: 3, reps: 10, inc: 2,   defaultWeight: 14,  defaultPR: 14,  showWarmupsDefault: false }
@@ -1324,54 +1324,54 @@
       URL.revokeObjectURL(url);
     }
 
-function parseWorkoutCell(raw, exerciseKey) {
-  if (!raw) return { weight: 0, allHit: false, sets: [] };
-  const s = String(raw).trim();
-  if (!s || s === '0' || s === '0.0' || s === '?') {
-    return { weight: 0, allHit: false, sets: [] };
-  }
-
-  // Detect concatenated whole-number 3-set strings from Google Sheets CSV export
-  // e.g. "130130130.0" -> "130", "135135135.0" -> "135", "555555.0" -> "55"
-  const cleanNum = s.replace(/\.0$/, '');
-  const concatMatch = cleanNum.match(/^(\d{2,3})\1\1$/);
-  if (concatMatch) {
-    const w = parseFloat(concatMatch[1]);
-    return { weight: w, allHit: true, sets: ['hit', 'hit', 'hit'] };
-  }
-
-  // Lowercase check for obvious failure keywords
-  const hasFail = /fail|mal|schmerz|müde|knie|komisch/i.test(s);
-
-  // Split comma-separated sets (e.g. "132.5,132.5,132.5" or "107.5,107.5,fail")
-  const parts = s.split(',').map(p => p.trim()).filter(Boolean);
-  if (parts.length >= 3 && exerciseKey !== 'deadlift') {
-    const nums = parts.slice(0, 3).map(p => {
-      const m = p.match(/^(\d+(?:\.\d+)?)/);
-      return m ? parseFloat(m[1]) : NaN;
-    });
-    const allValid = nums.every(n => !isNaN(n) && n > 0);
-    const sameWeight = allValid && nums[0] === nums[1] && nums[1] === nums[2];
-    const allHit = sameWeight && !hasFail;
-    const weight = !isNaN(nums[0]) ? nums[0] : 0;
-    const sets = nums.map((n, idx) => (!isNaN(n) && n === weight && !/fail|mal/i.test(parts[idx])) ? 'hit' : 'fail');
-    return { weight, allHit, sets };
-  }
-
-  // Single-set / Deadlift parsing (e.g. "110.0", "112.5*2", "105fail")
-  const firstNum = s.match(/^(\d+(?:\.\d+)?)/);
-  if (firstNum) {
-    const w = parseFloat(firstNum[1]);
-    const isHit = !hasFail && (exerciseKey === 'deadlift' || parts.length === 1);
-    return {
-      weight: w,
-      allHit: exerciseKey === 'deadlift' ? !hasFail : false,
-      sets: [isHit ? 'hit' : 'fail']
-    };
-  }
-
-  return { weight: 0, allHit: false, sets: [] };
-}
+    function parseWorkoutCell(raw, exerciseKey) {
+      if (!raw) return { weight: 0, allHit: false, sets: [] };
+      const s = String(raw).trim();
+      if (!s || s === '0' || s === '0.0' || s === '?') {
+        return { weight: 0, allHit: false, sets: [] };
+      }
+    
+      // Detect concatenated whole-number 3-set strings from Google Sheets CSV export
+      // e.g. "130130130.0" -> "130", "135135135.0" -> "135", "555555.0" -> "55"
+      const cleanNum = s.replace(/\.0$/, '');
+      const concatMatch = cleanNum.match(/^(\d{2,3})\1\1$/);
+      if (concatMatch) {
+        const w = parseFloat(concatMatch[1]);
+        return { weight: w, allHit: true, sets: ['hit', 'hit', 'hit'] };
+      }
+    
+      // Lowercase check for obvious failure keywords
+      const hasFail = /fail|mal|schmerz|müde|knie|komisch/i.test(s);
+    
+      // Split comma-separated sets (e.g. "132.5,132.5,132.5" or "107.5,107.5,fail")
+      const parts = s.split(',').map(p => p.trim()).filter(Boolean);
+      if (parts.length >= 3 && exerciseKey !== 'deadlift') {
+        const nums = parts.slice(0, 3).map(p => {
+          const m = p.match(/^(\d+(?:\.\d+)?)/);
+          return m ? parseFloat(m[1]) : NaN;
+        });
+        const allValid = nums.every(n => !isNaN(n) && n > 0);
+        const sameWeight = allValid && nums[0] === nums[1] && nums[1] === nums[2];
+        const allHit = sameWeight && !hasFail;
+        const weight = !isNaN(nums[0]) ? nums[0] : 0;
+        const sets = nums.map((n, idx) => (!isNaN(n) && n === weight && !/fail|mal/i.test(parts[idx])) ? 'hit' : 'fail');
+        return { weight, allHit, sets };
+      }
+    
+      // Single-set / Deadlift parsing (e.g. "110.0", "112.5*2", "105fail")
+      const firstNum = s.match(/^(\d+(?:\.\d+)?)/);
+      if (firstNum) {
+        const w = parseFloat(firstNum[1]);
+        const isHit = !hasFail && (exerciseKey === 'deadlift' || parts.length === 1);
+        return {
+          weight: w,
+          allHit: exerciseKey === 'deadlift' ? !hasFail : false,
+          sets: [isHit ? 'hit' : 'fail']
+        };
+      }
+    
+      return { weight: 0, allHit: false, sets: [] };
+    }
 
 function handleCSVImport(event) {
   const file = event.target.files[0];
