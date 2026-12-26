@@ -1575,9 +1575,48 @@ Object.entries(colMap).forEach(([key, cfg]) => {
     state.prs = bestPRs;
     state.targets = state.targets || {};
 
-    Object.keys(bestPRs).forEach(key => {
-      if (bestPRs[key] > 0) {
-        state.targets[key] = bestPRs[key];
+// Calculate next target & fail streak from your actual latest Standard session
+    state.targets = state.targets || {};
+    state.fails = { squat: 0, bench: 0, ohp: 0, deadlift: 0, curls: 0 };
+
+    // importedHistory is now newest-first after .reverse()
+    Object.keys(EXERCISES).forEach(key => {
+      const ex = EXERCISES[key];
+      const latestSession = state.history.find(h =>
+        h.entries.some(e => e.id === key && e.variation === 'Standard')
+      );
+
+      if (!latestSession) {
+        if (bestPRs[key] > 0) state.targets[key] = bestPRs[key];
+        return;
+      }
+
+      const entry = latestSession.entries.find(e => e.id === key && e.variation === 'Standard');
+      if (entry.allHit) {
+        // All sets hit on the last session -> progress by one increment
+        state.targets[key] = Math.round((entry.weight + ex.inc) * 10) / 10;
+        state.fails[key] = 0;
+      } else {
+        // Last session failed -> count consecutive fails at this same weight
+        let consecutiveFails = 0;
+        for (const h of state.history) {
+          const e = h.entries.find(x => x.id === key && x.variation === 'Standard');
+          if (!e) continue;
+          if (e.weight === entry.weight && !e.allHit) {
+            consecutiveFails++;
+          } else {
+            break;
+          }
+        }
+        if (consecutiveFails >= 3) {
+          // 3 strikes -> deload one step
+          state.targets[key] = Math.max(0, Math.round((entry.weight - ex.inc) * 10) / 10);
+          state.fails[key] = 0;
+        } else {
+          // Retry the same weight
+          state.targets[key] = entry.weight;
+          state.fails[key] = consecutiveFails;
+        }
       }
     });
 
