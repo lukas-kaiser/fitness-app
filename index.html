@@ -1444,34 +1444,54 @@ function handleCSVImport(event) {
         const prCell = parseFloat(cols[cfg.prCol]);
         const parsed = parseWorkoutCell(cols[cfg.workCol], key);
 
-        // Update best PR if a full working set was hit OR explicitly recorded in PR column
+const importedHistory = [];
+
+    // Start at row index 3 (first training date row)
+    for (let i = 3; i < lines.length; i++) {
+      const cols = parseLine(lines[i]);
+      const dateStr = cols[0];
+      if (!dateStr) continue;
+
+      const note = cols[1] || '';
+      const entries = [];
+      let countA = 0;
+      let countB = 0;
+
+      Object.entries(colMap).forEach(([key, cfg]) => {
+        const prCell = parseFloat(cols[cfg.prCol]);
+        const parsed = parseWorkoutCell(cols[cfg.workCol], key);
+
+        let isPR = false;
         if (!isNaN(prCell) && prCell > bestPRs[key] && prCell < 500) {
           bestPRs[key] = prCell;
+          isPR = true;
         }
         if (parsed.allHit && parsed.weight > bestPRs[key] && parsed.weight < 500) {
           bestPRs[key] = parsed.weight;
+          isPR = true;
         }
 
         if (parsed.weight > 0) {
-          hasData = true;
           if (cfg.day === 'A') countA++;
           if (cfg.day === 'B') countB++;
-          sessionExercises[key] = {
+          entries.push({
+            id: key,
             weight: parsed.weight,
+            variation: 'Standard',
             sets: parsed.sets,
             allHit: parsed.allHit,
-            variation: 'Barbell'
-          };
+            isPR
+          });
         }
       });
 
-      if (hasData) {
+      if (entries.length > 0) {
         importedHistory.push({
-          id: Date.now() + i,
+          id: 'csv-' + i + '-' + Date.now(),
           date: dateStr,
           day: countA >= countB ? 'A' : 'B',
           note,
-          exercises: sessionExercises
+          entries
         });
       }
     }
@@ -1481,14 +1501,14 @@ function handleCSVImport(event) {
       return;
     }
 
-    // Update app state
+    // Update app state using the exact keys the app renders
     state.history = importedHistory.reverse();
     state.prs = bestPRs;
+    state.targets = state.targets || {};
 
-    // Set next working weights based on latest PRs
     Object.keys(bestPRs).forEach(key => {
-      if (bestPRs[key] > 0 && state.nextWeights) {
-        state.nextWeights[key] = bestPRs[key];
+      if (bestPRs[key] > 0) {
+        state.targets[key] = bestPRs[key];
       }
     });
 
@@ -1496,11 +1516,6 @@ function handleCSVImport(event) {
     if (typeof renderAll === 'function') renderAll();
 
     showToast(`Imported ${importedHistory.length} sessions • Squat PR: ${bestPRs.squat} kg`, true);
-  };
-
-  reader.readAsText(file);
-  event.target.value = '';
-}
 
     function parseFirstNumber(str) {
       if (!str) return null;
