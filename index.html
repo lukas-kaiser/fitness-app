@@ -1256,7 +1256,21 @@
       const q = (document.getElementById('historySearch').value || '').toLowerCase();
       const dayFilter = document.getElementById('historyFilterDay').value;
 
-      const sorted = [...state.history].sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+      const parseDateTs = (str) => {
+        if (!str) return 0;
+        const s = String(str).trim();
+        // Match DD.MM.YY or DD.MM.YYYY (Google Sheets)
+        const eu = s.match(/^(\d{1,2})\.(\d{1,2})\.(\d{2,4})$/);
+        if (eu) {
+          const year = eu[3].length === 2 ? 2000 + parseInt(eu[3], 10) : parseInt(eu[3], 10);
+          return new Date(year, parseInt(eu[2], 10) - 1, parseInt(eu[1], 10)).getTime();
+        }
+        // Match YYYY-MM-DD (app-logged sessions)
+        const t = Date.parse(s);
+        return isNaN(t) ? 0 : t;
+      };
+
+      const sorted = [...state.history].sort((a, b) => parseDateTs(b.date) - parseDateTs(a.date));
       const filtered = sorted.filter(item => {
         if (dayFilter !== 'ALL' && item.day !== dayFilter) return false;
         if (!q) return true;
