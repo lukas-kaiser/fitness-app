@@ -1409,10 +1409,26 @@
         return { weight, allHit, sets };
       }
     
+      // Handle "<weight><reps>mal" format (e.g. "1451mal" -> 145 kg, 1 rep, fail)
+      const malMatch = s.match(/^(\d+(?:\.\d+)?)\s*([1-9])\s*mal\b/i);
+      if (malMatch) {
+        const w = parseFloat(malMatch[1]);
+        if (w > 0 && w < 400) {
+          return { weight: w, allHit: false, sets: ['fail'] };
+        }
+      }
+
       // Single-set / Deadlift parsing (e.g. "110.0", "112.5*2", "105fail")
       const firstNum = s.match(/^(\d+(?:\.\d+)?)/);
       if (firstNum) {
-        const w = parseFloat(firstNum[1]);
+        let w = parseFloat(firstNum[1]);
+        // If someone wrote e.g. "1451mal" without a space and regex grabbed 1451,
+        // strip the trailing single-digit rep count if the value is unrealistically high
+        if (w >= 400 && /mal/i.test(s)) {
+          w = Math.floor(w / 10);
+        }
+        if (w >= 400) return { weight: 0, allHit: false, sets: [] };
+
         const isHit = !hasFail && (exerciseKey === 'deadlift' || parts.length === 1);
         return {
           weight: w,
