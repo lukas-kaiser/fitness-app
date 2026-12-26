@@ -1418,6 +1418,15 @@
         }
       }
 
+     // Handle "<weight><reps>mal" format (e.g. "1501mal" -> 150 kg, "1451mal" -> 145 kg)
+      // Also handle decimals with reps appended (e.g. "142.51mal" -> 142.5 kg)
+      const malMatch = s.match(/^(\d{2,3}(?:\.\d+)?)\s*([1-9])\s*mal\b/i);
+      if (malMatch) {
+        const w = parseFloat(malMatch[1]);
+        if (w > 0 && w < 400) {
+          return { weight: w, allHit: false, sets: ['fail'] };
+        }
+      }
       // Single-set / Deadlift parsing (e.g. "110.0", "112.5*2", "105fail")
       const firstNum = s.match(/^(\d+(?:\.\d+)?)/);
       if (firstNum) {
@@ -1515,6 +1524,12 @@ function handleCSVImport(event) {
         if (parsed.weight > 0) {
           if (cfg.day === 'A') countA++;
           if (cfg.day === 'B') countB++;
+          if (parsed.weight >= 400) {
+          parsed.weight = Math.floor(parsed.weight / 10);
+          parsed.allHit = false;
+          parsed.sets = ['fail'];
+        }
+        if (parsed.weight > 0 && parsed.weight < 400) {
           entries.push({
             id: key,
             weight: parsed.weight,
