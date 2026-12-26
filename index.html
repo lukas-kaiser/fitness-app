@@ -1150,7 +1150,8 @@
       container.innerHTML = ids.map(exId => {
         const ex = EXERCISES[exId];
         const points = [];
-        state.history.forEach(h => {
+        const orderedHistory = [...state.history].reverse(); // oldest first so chart & Last Weight go forward in time
+          orderedHistory.forEach(h => {
           const e = h.entries.find(x => x.id === exId);
           if (e && e.variation === 'Standard') {
             points.push({ date: h.date, weight: Number(e.weight), allHit: e.allHit });
