@@ -59,14 +59,12 @@
       gap: 10px;
     }
     .brand-icon {
-      width: 36px; height: 36px;
-      border-radius: 11px;
-      background: linear-gradient(135deg, #10b981, #059669);
-      display: grid; place-items: center;
-      color: #052e16;
-      font-weight: 900;
-      font-size: 16px;
-      box-shadow: 0 4px 16px rgba(16, 185, 129, 0.25);
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      object-fit: cover;
+      border: 1.5px solid rgba(16, 185, 129, 0.5);
+    }
     }
     .brand h1 {
       margin: 0;
@@ -663,10 +661,11 @@
     <!-- Top Header with Rest Timer -->
     <header class="header">
       <div class="brand">
-        <div class="brand-icon">IL</div>
-        <div>
-          <h1>IronLog</h1>
-          <span>Lukas • Auto-saved locally</span>
+        <img src="icon-512.png" alt="GorillaFit" class="brand-icon">
+        <span>GorillaFit</span>
+      </div>
+          <h1>GorillaFit</h1>
+          <span>Auto-saved locally</span>
         </div>
       </div>
       <div class="timer-pill" id="timerPill">
@@ -792,7 +791,7 @@
   </div>
 
   <script>
-    const STORAGE_KEY = 'ironlog_lukas_v1';
+    const STORAGE_KEY = 'gorillafit_lukas_v1';
 
     const EXERCISES = {
       squat:    { id: 'squat',    name: 'Squat',          sets: 3, reps: 5,  inc: 2.5, defaultWeight: 135, defaultPR: 135, showWarmupsDefault: true },
@@ -1423,7 +1422,7 @@
     /* Export / Import */
     function exportJSON() {
       const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
-      downloadBlob(blob, `ironlog-backup-${new Date().toISOString().slice(0,10)}.json`);
+      downloadBlob(blob, `gorillafit-backup-${new Date().toISOString().slice(0,10)}.json`);
       showToast('JSON backup exported');
     }
 
@@ -1447,7 +1446,7 @@
         });
       });
       const blob = new Blob([rows.join('\n')], { type: 'text/csv;charset=utf-8;' });
-      downloadBlob(blob, `ironlog-history-${new Date().toISOString().slice(0,10)}.csv`);
+      downloadBlob(blob, `gorillafit-history-${new Date().toISOString().slice(0,10)}.csv`);
       showToast('CSV exported');
     }
 
