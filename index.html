@@ -1520,17 +1520,17 @@ function handleCSVImport(event) {
           bestPRs[key] = parsed.weight;
           isPR = true;
         }
-
-        if (parsed.weight > 0) {
-          if (cfg.day === 'A') countA++;
-          if (cfg.day === 'B') countB++;
-          if (parsed.weight >= 400) {
+        if (parsed.weight >= 400) {
           parsed.weight = Math.floor(parsed.weight / 10);
           parsed.allHit = false;
           parsed.sets = ['fail'];
         }
         if (parsed.weight > 0 && parsed.weight < 400) {
+          if (cfg.day === 'A') countA++;
+          if (cfg.day === 'B') countB++;
           entries.push({
+            id: key,
+            weight: parsed.weight,
             id: key,
             weight: parsed.weight,
             variation: 'Standard',
