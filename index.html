@@ -1482,10 +1482,6 @@ function handleCSVImport(event) {
     };
 
     const bestPRs = { bench: 0, deadlift: 0, squat: 0, ohp: 0, curls: state.prs?.curls || 0 };
-    Object.entries(colMap).forEach(([key, cfg]) => {
-      const hVal = parseFloat(headerRow1[cfg.prCol]);
-      if (!isNaN(hVal) && hVal > 0) bestPRs[key] = hVal;
-    });
 
     // Sticky variation state per exercise (persists across rows until changed)
      const activeVariation = {
