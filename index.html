@@ -1487,6 +1487,15 @@ function handleCSVImport(event) {
       if (!isNaN(hVal) && hVal > 0) bestPRs[key] = hVal;
     });
 
+    // Sticky variation state per exercise (persists across rows until changed)
+     const activeVariation = {
+       bench: 'Standard',
+       deadlift: 'Standard',
+       squat: 'Standard',
+       ohp: 'Standard',
+       curls: 'Standard'
+     };
+    
     const importedHistory = [];
 
     for (let i = 3; i < lines.length; i++) {
@@ -1499,19 +1508,38 @@ function handleCSVImport(event) {
       let countA = 0;
       let countB = 0;
 
-      Object.entries(colMap).forEach(([key, cfg]) => {
+Object.entries(colMap).forEach(([key, cfg]) => {
+        const rawPrCol = String(cols[cfg.prCol] || '').trim();
+        const rawWorkCol = String(cols[cfg.workCol] || '').trim();
+        const labelText = `${rawPrCol} ${rawWorkCol}`.toLowerCase();
+
+        // Update sticky variation when a label appears in the sheet
+        if (/\bmaschine\b|\bmachine\b/.test(labelText)) {
+          activeVariation[key] = 'Maschine';
+        } else if (/\bbank\b/.test(labelText)) {
+          activeVariation[key] = 'Standard';
+        } else if (/kurzhantel|\bkh\b|dumbbell/.test(labelText)) {
+          activeVariation[key] = 'Kurzhantel';
+        } else if (/xcross|xross/.test(labelText)) {
+          activeVariation[key] = 'Maschine';
+        }
+
+        const variation = activeVariation[key];
         const prCell = parseFloat(cols[cfg.prCol]);
         const parsed = parseWorkoutCell(cols[cfg.workCol], key);
 
         let isPR = false;
-        if (!isNaN(prCell) && prCell > bestPRs[key] && prCell < 500) {
-          bestPRs[key] = prCell;
-          isPR = true;
+        if (variation === 'Standard') {
+          if (!isNaN(prCell) && prCell > bestPRs[key] && prCell < 500) {
+            bestPRs[key] = prCell;
+            isPR = true;
+          }
+          if (parsed.allHit && parsed.weight > bestPRs[key] && parsed.weight < 500) {
+            bestPRs[key] = parsed.weight;
+            isPR = true;
+          }
         }
-        if (parsed.allHit && parsed.weight > bestPRs[key] && parsed.weight < 500) {
-          bestPRs[key] = parsed.weight;
-          isPR = true;
-        }
+
         if (parsed.weight >= 400) {
           parsed.weight = Math.floor(parsed.weight / 10);
           parsed.allHit = false;
@@ -1523,7 +1551,7 @@ function handleCSVImport(event) {
           entries.push({
             id: key,
             weight: parsed.weight,
-            variation: 'Standard',
+            variation,
             sets: parsed.sets,
             allHit: parsed.allHit,
             isPR
