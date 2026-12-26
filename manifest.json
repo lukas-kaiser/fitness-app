@@ -1,6 +1,6 @@
 {
-  "name": "IronLog — Lukas Gym Tracker",
-  "short_name": "IronLog",
+  "name": "GorillaFit",
+  "short_name": "GorillaFit",
   "start_url": "./",
   "display": "standalone",
   "background_color": "#09090b",
