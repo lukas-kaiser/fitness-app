@@ -1408,15 +1408,6 @@
         const sets = nums.map((n, idx) => (!isNaN(n) && n === weight && !/fail|mal/i.test(parts[idx])) ? 'hit' : 'fail');
         return { weight, allHit, sets };
       }
-    
-      // Handle "<weight><reps>mal" format (e.g. "1451mal" -> 145 kg, 1 rep, fail)
-      const malMatch = s.match(/^(\d+(?:\.\d+)?)\s*([1-9])\s*mal\b/i);
-      if (malMatch) {
-        const w = parseFloat(malMatch[1]);
-        if (w > 0 && w < 400) {
-          return { weight: w, allHit: false, sets: ['fail'] };
-        }
-      }
 
      // Handle "<weight><reps>mal" format (e.g. "1501mal" -> 150 kg, "1451mal" -> 145 kg)
       // Also handle decimals with reps appended (e.g. "142.51mal" -> 142.5 kg)
