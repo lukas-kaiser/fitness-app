@@ -782,6 +782,7 @@
   </div>
 
   <script>
+    let activeTab = 'workout';
     const STORAGE_KEY = 'gorillafit_lukas_v1';
 
     const EXERCISES = {
@@ -920,6 +921,7 @@
     }
 
     function switchTab(tab) {
+      activeTab = tab;
       ['workout', 'stats', 'history'].forEach(t => {
         document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== tab);
         document.getElementById(`nav-${t}`).classList.toggle('active', t === tab);
@@ -1776,6 +1778,41 @@ Object.entries(colMap).forEach(([key, cfg]) => {
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register('./sw.js');
   }
+    /* Swipe between tabs */
+    (function enableTabSwipe() {
+      const tabOrder = ['workout', 'stats', 'history'];
+      let startX = 0;
+      let startY = 0;
+      const MIN_SWIPE = 60; // minimum px horizontally
+
+      document.addEventListener('touchstart', (e) => {
+        if (e.touches.length !== 1) return;
+        // Ignore swipes starting on inputs, selects, or horizontally scrollable elements
+        const tag = e.target.tagName;
+        if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+        startX = e.touches[0].clientX;
+        startY = e.touches[0].clientY;
+      }, { passive: true });
+
+      document.addEventListener('touchend', (e) => {
+        if (!e.changedTouches.length) return;
+        const dx = e.changedTouches[0].clientX - startX;
+        const dy = e.changedTouches[0].clientY - startY;
+
+        // Only trigger if swipe is mostly horizontal and long enough
+        if (Math.abs(dx) < MIN_SWIPE || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+
+        // Detect active tab from the bottom nav button
+        const idx = tabOrder.indexOf(activeTab);
+        if (idx === -1) return;
+
+        if (dx < 0 && idx < tabOrder.length - 1) {
+          switchTab(tabOrder[idx + 1]); // swipe left → next tab
+        } else if (dx > 0 && idx > 0) {
+          switchTab(tabOrder[idx - 1]); // swipe right → previous tab
+        }
+      }, { passive: true });
+    })();
   </script>
 </body>
 </html>
