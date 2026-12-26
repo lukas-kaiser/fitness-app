@@ -823,6 +823,7 @@
         currentDay: 'B', // Auto-suggested after sample Day A
         targets: { squat: 135, bench: 95, ohp: 50, deadlift: 140, curls: 14 },
         prs:     { squat: 135, bench: 95, ohp: 50, deadlift: 140, curls: 14 },
+        fails:   { squat: 0,   bench: 0,  ohp: 0,  deadlift: 0,   curls: 0 },
         history: sampleHistory
       };
     }
@@ -835,6 +836,7 @@
           // Basic safety merge
           state.targets = Object.assign({ squat: 135, bench: 95, ohp: 50, deadlift: 140, curls: 14 }, state.targets);
           state.prs = Object.assign({ squat: 135, bench: 95, ohp: 50, deadlift: 140, curls: 14 }, state.prs);
+          state.fails = Object.assign({ squat: 0, bench: 0, ohp: 0, deadlift: 0, curls: 0 }, state.fails);
           state.history = Array.isArray(state.history) ? state.history : [];
           state.currentDay = state.currentDay === 'B' ? 'B' : 'A';
         } else {
@@ -1005,10 +1007,27 @@
 
             ${setsHtml}
 
-            <div class="prog-hint ${canProgress ? 'ready' : ''}">
-              <span>${canProgress ? `Next session → ${fmtKg(d.weight + ex.inc)} kg` : d.variation !== 'Standard' ? 'Variation logged (no auto-progression)' : 'Tap sets: Pending → Hit → Fail'}</span>
-              ${canProgress && d.weight > pr ? '<span style="color:var(--amber);">NEW PR!</span>' : ''}
-            </div>
+              ${(() => {
+              const failCount = (state.fails && state.fails[exId]) || 0;
+              let hintText = 'Tap sets: Pending → Hit → Fail';
+              if (canProgress) {
+                hintText = `Next session → ${fmtKg(d.weight + ex.inc)} kg`;
+              } else if (d.variation !== 'Standard') {
+                hintText = 'Variation logged (no auto-progression)';
+              } else if (d.sets.some(s => s === 'fail')) {
+                hintText = failCount >= 2
+                  ? `3rd fail → Deload to ${fmtKg(Math.max(0, d.weight - ex.inc))} kg`
+                  : `Retry ${fmtKg(d.weight)} kg (Attempt ${failCount + 2}/3)`;
+              } else if (failCount > 0) {
+                hintText = `Attempt ${failCount + 1}/3 at ${fmtKg(d.weight)} kg`;
+              }
+              return `
+                <div class="prog-hint ${canProgress ? 'ready' : ''}">
+                  <span>${hintText}</span>
+                  ${canProgress && d.weight > pr ? '<span style="color:var(--amber);">NEW PR!</span>' : ''}
+                </div>
+              `;
+            })()}
           </section>
         `;
       }).join('');
@@ -1062,14 +1081,32 @@
         const allHit = d.sets.every(s => s === 'hit');
         let isPR = false;
 
-        if (allHit && d.variation === 'Standard') {
-          // Auto-progression
-          state.targets[exId] = Math.round((d.weight + ex.inc) * 10) / 10;
-          // PR check
-          if (d.weight > state.prs[exId]) {
-            state.prs[exId] = d.weight;
-            isPR = true;
-            prHits.push(`${ex.name} ${fmtKg(d.weight)}kg`);
+        let deloaded = false;
+        const anyFail = d.sets.some(s => s === 'fail');
+
+        if (d.variation === 'Standard') {
+          if (allHit) {
+            // Auto-progression & reset fail streak
+            state.targets[exId] = Math.round((d.weight + ex.inc) * 10) / 10;
+            state.fails[exId] = 0;
+            // PR check
+            if (d.weight > state.prs[exId]) {
+              state.prs[exId] = d.weight;
+              isPR = true;
+              prHits.push(`${ex.name} ${fmtKg(d.weight)}kg`);
+            }
+          } else if (anyFail) {
+            // Track consecutive failed attempts at this weight
+            state.fails[exId] = (state.fails[exId] || 0) + 1;
+            if (state.fails[exId] >= 3) {
+              state.targets[exId] = Math.max(0, Math.round((d.weight - ex.inc) * 10) / 10);
+              state.fails[exId] = 0;
+              deloaded = true;
+              prHits.push(`Deload: ${ex.name} → ${fmtKg(state.targets[exId])}kg`);
+            } else {
+              // Keep the same weight for the next attempt
+              state.targets[exId] = d.weight;
+            }
           }
         }
 
