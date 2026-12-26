@@ -1620,6 +1620,11 @@ Object.entries(colMap).forEach(([key, cfg]) => {
       }
     });
 
+    // Auto-select the next workout day based on your most recent session
+    if (state.history.length > 0) {
+      state.currentDay = state.history[0].day === 'A' ? 'B' : 'A';
+    }
+    initDraftForDay(state.currentDay);
     saveState();
     renderWorkout();
     renderStats();
