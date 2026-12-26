@@ -1324,69 +1324,183 @@
       URL.revokeObjectURL(url);
     }
 
-    function handleCSVImport(event) {
-      const file = event.target.files[0];
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = e => {
-        const text = e.target.result;
-        const lines = text.split(/\r?\n/).filter(l => l.trim().length > 0);
-        if (lines.length < 2) {
-          showToast('CSV appears empty');
-          return;
-        }
-        const firstLine = lines[0].toLowerCase();
-        let importedCount = 0;
+function parseWorkoutCell(raw, exerciseKey) {
+  if (!raw) return { weight: 0, allHit: false, sets: [] };
+  const s = String(raw).trim();
+  if (!s || s === '0' || s === '0.0' || s === '?') {
+    return { weight: 0, allHit: false, sets: [] };
+  }
 
-        if (firstLine.includes('date,day,note,exercise')) {
-          // Standard IronLog CSV
-          const map = {};
-          for (let i = 1; i < lines.length; i++) {
-            const cols = parseCSVLine(lines[i]);
-            if (cols.length < 7) continue;
-            const [date, day, note, exId, weight, variation, setsStr, allHit, isPR] = cols;
-            const key = `${date}_${day}_${note}`;
-            if (!map[key]) map[key] = { id: 'imp-' + Date.now() + '-' + i, date, day: day === 'B' ? 'B' : 'A', note, entries: [] };
-            map[key].entries.push({
-              id: exId,
-              weight: parseFloat(weight) || 0,
-              variation: variation || 'Standard',
-              sets: setsStr.split('|'),
-              allHit: allHit === 'true',
-              isPR: isPR === 'true'
-            });
-          }
-          const items = Object.values(map);
-          state.history.push(...items);
-          importedCount = items.length;
-        } else {
-          // Loose Google Sheet parser (Date in col 0, Notes in col 1, Bench/Deadlift/Squat/OHP/Curls weights anywhere)
-          for (let i = 1; i < lines.length; i++) {
-            const cols = parseCSVLine(lines[i]);
-            const dateMatch = (cols[0] || '').match(/(\d{1,2})\.(\d{1,2})\.(\d{4})|(\d{4}-\d{2}-\d{2})/);
-            if (!dateMatch) continue;
-            const isoDate = dateMatch[4] ? dateMatch[4] : `${dateMatch[3]}-${dateMatch[2].padStart(2,'0')}-${dateMatch[1].padStart(2,'0')}`;
-            const note = cols[1] || '';
-            const entries = [];
-            const benchW = parseFirstNumber(cols[3] || cols[2]);
-            const deadW  = parseFirstNumber(cols[9] || cols[8]);
-            if (benchW) entries.push({ id: 'bench', weight: benchW, variation: 'Standard', sets: ['hit','hit','hit'], allHit: !(cols[3]||'').toLowerCase().includes('fail'), isPR: false });
-            if (deadW)  entries.push({ id: 'deadlift', weight: deadW, variation: 'Standard', sets: ['hit'], allHit: !(cols[9]||'').toLowerCase().includes('fail'), isPR: false });
-            if (entries.length > 0) {
-              state.history.push({ id: 'gs-' + Date.now() + '-' + i, date: isoDate, day: benchW ? 'A' : 'B', note, entries });
-              importedCount++;
-            }
-          }
-        }
+  // Detect concatenated whole-number 3-set strings from Google Sheets CSV export
+  // e.g. "130130130.0" -> "130", "135135135.0" -> "135", "555555.0" -> "55"
+  const cleanNum = s.replace(/\.0$/, '');
+  const concatMatch = cleanNum.match(/^(\d{2,3})\1\1$/);
+  if (concatMatch) {
+    const w = parseFloat(concatMatch[1]);
+    return { weight: w, allHit: true, sets: ['hit', 'hit', 'hit'] };
+  }
 
-        saveState();
-        renderHistory();
-        renderStats();
-        event.target.value = '';
-        showToast(`Imported ${importedCount} sessions!`);
-      };
-      reader.readAsText(file);
+  // Lowercase check for obvious failure keywords
+  const hasFail = /fail|mal|schmerz|müde|knie|komisch/i.test(s);
+
+  // Split comma-separated sets (e.g. "132.5,132.5,132.5" or "107.5,107.5,fail")
+  const parts = s.split(',').map(p => p.trim()).filter(Boolean);
+  if (parts.length >= 3 && exerciseKey !== 'deadlift') {
+    const nums = parts.slice(0, 3).map(p => {
+      const m = p.match(/^(\d+(?:\.\d+)?)/);
+      return m ? parseFloat(m[1]) : NaN;
+    });
+    const allValid = nums.every(n => !isNaN(n) && n > 0);
+    const sameWeight = allValid && nums[0] === nums[1] && nums[1] === nums[2];
+    const allHit = sameWeight && !hasFail;
+    const weight = !isNaN(nums[0]) ? nums[0] : 0;
+    const sets = nums.map((n, idx) => (!isNaN(n) && n === weight && !/fail|mal/i.test(parts[idx])) ? 'hit' : 'fail');
+    return { weight, allHit, sets };
+  }
+
+  // Single-set / Deadlift parsing (e.g. "110.0", "112.5*2", "105fail")
+  const firstNum = s.match(/^(\d+(?:\.\d+)?)/);
+  if (firstNum) {
+    const w = parseFloat(firstNum[1]);
+    const isHit = !hasFail && (exerciseKey === 'deadlift' || parts.length === 1);
+    return {
+      weight: w,
+      allHit: exerciseKey === 'deadlift' ? !hasFail : false,
+      sets: [isHit ? 'hit' : 'fail']
+    };
+  }
+
+  return { weight: 0, allHit: false, sets: [] };
+}
+
+function handleCSVImport(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+
+  const reader = new FileReader();
+  reader.onload = function (e) {
+    const text = e.target.result;
+    const lines = text.split(/\r?\n/).filter(l => l.trim().length > 0);
+    if (lines.length < 4) {
+      showToast('CSV appears empty or invalid');
+      return;
     }
+
+    // Simple CSV line parser respecting quoted commas
+    const parseLine = (line) => {
+      const result = [];
+      let cur = '';
+      let inQuotes = false;
+      for (let i = 0; i < line.length; i++) {
+        const ch = line[i];
+        if (ch === '"') {
+          inQuotes = !inQuotes;
+        } else if (ch === ',' && !inQuotes) {
+          result.push(cur.trim());
+          cur = '';
+        } else {
+          cur += ch;
+        }
+      }
+      result.push(cur.trim());
+      return result;
+    };
+
+    const headerRow1 = parseLine(lines[0]); // PR row
+    // Map your sheet's column indices:
+    // Bench: PR col 2, Working col 3
+    // Deadlift: PR col 8, Working col 9
+    // Squat: PR col 14, Working col 15
+    // Overhead: PR col 20, Working col 21
+    const colMap = {
+      bench:    { prCol: 2,  workCol: 3,  day: 'A' },
+      deadlift: { prCol: 8,  workCol: 9,  day: 'B' },
+      squat:    { prCol: 14, workCol: 15, day: 'A' },
+      ohp:      { prCol: 20, workCol: 21, day: 'B' }
+    };
+
+    // Reset PRs from Row 1 header if valid numbers
+    const bestPRs = { bench: 0, deadlift: 0, squat: 0, ohp: 0, curls: state.prs?.curls || 0 };
+    Object.entries(colMap).forEach(([key, cfg]) => {
+      const hVal = parseFloat(headerRow1[cfg.prCol]);
+      if (!isNaN(hVal) && hVal > 0) bestPRs[key] = hVal;
+    });
+
+    const importedHistory = [];
+
+    // Start at row index 3 (first training date row)
+    for (let i = 3; i < lines.length; i++) {
+      const cols = parseLine(lines[i]);
+      const dateStr = cols[0];
+      if (!dateStr) continue;
+
+      const note = cols[1] || '';
+      const sessionExercises = {};
+      let hasData = false;
+      let countA = 0;
+      let countB = 0;
+
+      Object.entries(colMap).forEach(([key, cfg]) => {
+        const prCell = parseFloat(cols[cfg.prCol]);
+        const parsed = parseWorkoutCell(cols[cfg.workCol], key);
+
+        // Update best PR if a full working set was hit OR explicitly recorded in PR column
+        if (!isNaN(prCell) && prCell > bestPRs[key] && prCell < 500) {
+          bestPRs[key] = prCell;
+        }
+        if (parsed.allHit && parsed.weight > bestPRs[key] && parsed.weight < 500) {
+          bestPRs[key] = parsed.weight;
+        }
+
+        if (parsed.weight > 0) {
+          hasData = true;
+          if (cfg.day === 'A') countA++;
+          if (cfg.day === 'B') countB++;
+          sessionExercises[key] = {
+            weight: parsed.weight,
+            sets: parsed.sets,
+            allHit: parsed.allHit,
+            variation: 'Barbell'
+          };
+        }
+      });
+
+      if (hasData) {
+        importedHistory.push({
+          id: Date.now() + i,
+          date: dateStr,
+          day: countA >= countB ? 'A' : 'B',
+          note,
+          exercises: sessionExercises
+        });
+      }
+    }
+
+    if (importedHistory.length === 0) {
+      showToast('No workout rows found in CSV');
+      return;
+    }
+
+    // Update app state
+    state.history = importedHistory.reverse();
+    state.prs = bestPRs;
+
+    // Set next working weights based on latest PRs
+    Object.keys(bestPRs).forEach(key => {
+      if (bestPRs[key] > 0 && state.nextWeights) {
+        state.nextWeights[key] = bestPRs[key];
+      }
+    });
+
+    if (typeof saveState === 'function') saveState();
+    if (typeof renderAll === 'function') renderAll();
+
+    showToast(`Imported ${importedHistory.length} sessions • Squat PR: ${bestPRs.squat} kg`, true);
+  };
+
+  reader.readAsText(file);
+  event.target.value = '';
+}
 
     function parseFirstNumber(str) {
       if (!str) return null;
