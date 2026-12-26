@@ -358,6 +358,42 @@
       color: var(--rose);
     }
     .set-btn.fail .set-num { color: rgba(244, 63, 94, 0.85); }
+    .fail-reps-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      margin-top: 8px;
+      padding: 8px 10px;
+      background: var(--rose-dim);
+      border: 1px solid rgba(244, 63, 94, 0.35);
+      border-radius: 10px;
+      font-size: 11px;
+      color: var(--rose);
+      font-weight: 700;
+    }
+    .fail-rep-btns {
+      display: flex;
+      gap: 4px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+    .rep-chip {
+      min-width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      border: 1px solid rgba(244, 63, 94, 0.45);
+      background: var(--surface-2);
+      color: var(--text);
+      font-size: 12px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .rep-chip.active {
+      background: var(--rose);
+      color: #fff;
+      border-color: var(--rose);
+    }
 
     .prog-hint {
       margin-top: 9px;
@@ -879,6 +915,7 @@
           weight: state.targets[exId],
           variation: 'Standard',
           sets: Array(ex.sets).fill('pending'),
+          failReps: Array(ex.sets).fill(null),
           warmups: [false, false, false, false],
           showWarmups: ex.showWarmupsDefault
         };
@@ -994,6 +1031,22 @@
           </div>
         `;
 
+        const failRepsHtml = d.sets.map((st, idx) => {
+          if (st !== 'fail') return '';
+          const maxFailReps = ex.reps - 1;
+          const opts = Array.from({ length: maxFailReps + 1 }, (_, r) => r);
+          return `
+            <div class="fail-reps-row">
+              <span>Set ${idx + 1} reps made:</span>
+              <div class="fail-rep-btns">
+                ${opts.map(r => `
+                  <button type="button" class="rep-chip ${d.failReps[idx] === r ? 'active' : ''}" onclick="setFailReps('${exId}', ${idx}, ${r})">${r}</button>
+                `).join('')}
+              </div>
+            </div>
+          `;
+        }).join('');
+
         return `
           <section class="card">
             <div class="card-top">
@@ -1080,6 +1133,12 @@
       const cur = draft[exId].sets[idx];
       const next = order[(order.indexOf(cur) + 1) % order.length];
       draft[exId].sets[idx] = next;
+      if (next !== 'fail') draft[exId].failReps[idx] = null;
+      renderWorkout();
+    }
+
+    function setFailReps(exId, idx, reps) {
+      draft[exId].failReps[idx] = reps;
       renderWorkout();
     }
 
@@ -1136,6 +1195,7 @@
           weight: d.weight,
           variation: d.variation,
           sets: [...d.sets],
+          failReps: [...d.failReps],
           allHit,
           isPR
         };
@@ -1323,7 +1383,14 @@
           ${item.note ? `<div style="font-size:12px;color:var(--muted);margin-bottom:6px;">${escapeHtml(item.note)}</div>` : ''}
           ${item.entries.map(e => {
             const name = EXERCISES[e.id]?.name || e.id;
-            const setsText = e.sets.map(s => s === 'hit' ? '✓' : s === 'fail' ? '✕' : '·').join(' ');
+            const setsText = e.sets.map((s, idx) => {
+            if (s === 'hit') return '✓';
+            if (s === 'fail') {
+              const r = e.failReps && e.failReps[idx] !== null && e.failReps[idx] !== undefined ? `(${e.failReps[idx]})` : '';
+              return `✕${r}`;
+            }
+            return '·';
+          }).join(' ');
             return `
               <div class="history-ex-row">
                 <span>${name} ${e.variation !== 'Standard' ? `<small style="color:var(--muted);">(${e.variation})</small>` : ''}</span>
