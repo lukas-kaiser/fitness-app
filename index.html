@@ -148,6 +148,20 @@
       box-shadow: 0 2px 8px rgba(0,0,0,0.35);
       border: 1px solid #32323d;
     }
+    .next-badge {
+      display: inline-block;
+      margin-left: 5px;
+      padding: 2px 6px;
+      border-radius: 999px;
+      background: var(--emerald-dim);
+      color: var(--emerald);
+      border: 1px solid rgba(16, 185, 129, 0.35);
+      font-size: 9px;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      vertical-align: middle;
+    }
 
     /* Cards */
     .card {
@@ -937,8 +951,15 @@
 
     /* Workout Rendering */
     function renderWorkout() {
-      document.getElementById('btnDayA').classList.toggle('active', state.currentDay === 'A');
-      document.getElementById('btnDayB').classList.toggle('active', state.currentDay === 'B');
+      const nextDay = state.nextDay || state.currentDay;
+      const btnA = document.getElementById('btnDayA');
+      const btnB = document.getElementById('btnDayB');
+
+      btnA.classList.toggle('active', state.currentDay === 'A');
+      btnB.classList.toggle('active', state.currentDay === 'B');
+
+      btnA.innerHTML = `Day A${nextDay === 'A' ? '<span class="next-badge">Next Session</span>' : ''}<small>Squat • Bench • Curls</small>`;
+      btnB.innerHTML = `Day B${nextDay === 'B' ? '<span class="next-badge">Next Session</span>' : ''}<small>OHP • Deadlift • Curls</small>`;
 
       const container = document.getElementById('workoutCards');
       container.innerHTML = SPLITS[state.currentDay].map(exId => {
@@ -1130,6 +1151,7 @@
 
       // Alternate day automatically
       state.currentDay = day === 'A' ? 'B' : 'A';
+      state.nextDay = state.currentDay;
       document.getElementById('sessionNote').value = '';
       initDraftForDay(state.currentDay);
       saveState();
@@ -1623,6 +1645,7 @@ Object.entries(colMap).forEach(([key, cfg]) => {
     // Auto-select the next workout day based on your most recent session
     if (state.history.length > 0) {
       state.currentDay = state.history[0].day === 'A' ? 'B' : 'A';
+      state.nextDay = state.currentDay;
     }
     initDraftForDay(state.currentDay);
     saveState();
