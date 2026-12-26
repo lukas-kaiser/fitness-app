@@ -46,38 +46,36 @@
     }
 
     /* Header */
-    .header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 8px 2px 14px;
-      gap: 10px;
+    header {
+      padding: 12px 16px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.06);
     }
     .brand {
       display: flex;
       align-items: center;
-      gap: 10px;
+      gap: 12px;
     }
-    .brand-icon {
-      width: 32px;
-      height: 32px;
-      border-radius: 50%;
-      object-fit: cover;
-      border: 1.5px solid rgba(16, 185, 129, 0.5);
-    }
+    .brand-text {
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
     }
     .brand h1 {
       margin: 0;
-      font-size: 18px;
+      font-size: 20px;
       font-weight: 800;
-      letter-spacing: -0.02em;
       line-height: 1.1;
     }
-    .brand span {
-      display: block;
+    .subtitle {
       font-size: 11px;
-      color: var(--muted);
-      font-weight: 500;
+      color: var(--muted, #a1a1aa);
+    }
+    .brand-icon {
+      width: 38px;
+      height: 38px;
+      border-radius: 50%;
+      object-fit: cover;
+      border: 1.5px solid rgba(16, 185, 129, 0.5);
     }
 
     /* Rest Timer Pill */
@@ -658,23 +656,16 @@
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
   <div class="app-shell">
-    <!-- Top Header with Rest Timer -->
-    <header class="header">
-      <div class="brand">
-        <img src="icon-512.png" alt="GorillaFit" class="brand-icon">
-        <span>GorillaFit</span>
+    <!-- Top Header -->
+  <header>
+    <div class="brand">
+      <img src="icon-512.png" alt="GorillaFit" class="brand-icon">
+      <div class="brand-text">
+        <h1>GorillaFit</h1>
+        <span class="subtitle">Auto-saved locally</span>
       </div>
-          <h1>GorillaFit</h1>
-          <span>Auto-saved locally</span>
-        </div>
-      </div>
-      <div class="timer-pill" id="timerPill">
-        <span id="timerDisplay">Rest</span>
-        <button class="timer-btn" onclick="startRestTimer(90)">90s</button>
-        <button class="timer-btn" onclick="startRestTimer(180)">3m</button>
-        <button class="timer-btn hidden" id="timerStopBtn" onclick="stopRestTimer()">✕</button>
-      </div>
-    </header>
+    </div>
+  </header>
 
     <!-- Tab 1: Workout -->
     <main id="tab-workout">
